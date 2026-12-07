@@ -14,3 +14,59 @@
 [2026-11-30 18:05:07] Client keluar/terputus: ('127.0.0.1', 49290) (Budi). Total client aktif: 0
 [2026-11-30 18:05:10] Client bergabung: ('127.0.0.1', 49299). Total client aktif: 1
 [2026-11-30 18:05:10] Client ('127.0.0.1', 49299) terdaftar dengan nickname: 'sd'
+[2026-11-30 18:08:16] Client keluar/terputus: ('127.0.0.1', 49299) (sd). Total client aktif: 0
+[2026-11-30 18:08:18] Client bergabung: ('127.0.0.1', 49324). Total client aktif: 1
+[2026-11-30 18:08:18] Client ('127.0.0.1', 49324) terdaftar dengan nickname: 'as'
+[2026-11-30 18:08:55] Server dimulai di 0.0.0.0:5050
+[2026-11-30 18:09:06] Client bergabung: ('127.0.0.1', 49326). Total client aktif: 1
+[2026-11-30 18:09:06] Client ('127.0.0.1', 49326) terdaftar dengan nickname: 'Riko'
+[2026-11-30 18:09:16] Client bergabung: ('127.0.0.1', 49328). Total client aktif: 2
+[2026-11-30 18:09:16] Client ('127.0.0.1', 49328) terdaftar dengan nickname: 'Zilzian'
+[2026-11-30 18:09:34] Client bergabung: ('127.0.0.1', 49330). Total client aktif: 3
+[2026-11-30 18:09:34] Client ('127.0.0.1', 49330) terdaftar dengan nickname: 'Aurel'
+[2026-11-30 18:10:40] Permintaan /online dari Aurel (('127.0.0.1', 49330))
+[2026-11-30 18:11:21] [PM] Aurel -> Riko: Hallo Riko
+[2026-11-30 18:13:06] Permintaan /online dari Riko (('127.0.0.1', 49326))
+[2026-12-07 14:27:43] 0.0.0.0:5050 | Server dimulai di port 5050
+[2026-12-07 14:27:45] 127.0.0.1:51131 | Terhubung sebagai User_51131
+[2026-12-07 14:27:45] 127.0.0.1:51131 | Identitas client: Budi
+[2026-12-07 14:29:12] 0.0.0.0:5050 | Server sedang dimatikan (graceful shutdown)...
+[2026-12-07 14:29:12] 0.0.0.0:5050 | Server berhenti sepenuhnya.
+[2026-12-07 14:29:20] 0.0.0.0:5050 | Server dimulai di port 5050
+[2026-12-07 14:29:27] 127.0.0.1:51135 | Terhubung sebagai User_51135
+[2026-12-07 14:29:27] 127.0.0.1:51135 | Identitas client: Riko
+[2026-12-07 14:29:44] 127.0.0.1:51135 | [Riko] Haloo
+[2026-12-07 14:30:30] 127.0.0.1:51163 | Terhubung sebagai User_51163
+[2026-12-07 14:30:30] 127.0.0.1:51163 | Identitas client: Budi
+[2026-12-07 14:30:33] 127.0.0.1:51163 | [Budi] Hai
+[2026-12-07 14:30:57] 127.0.0.1:51135 | [PM] Riko -> Budi: halo budi
+[2026-12-07 14:31:36] 127.0.0.1:51163 | [PM] Budi -> Riko: hai
+[2026-12-07 14:31:52] 127.0.0.1:51163 | Budi keluar
+[2026-12-07 14:31:59] 127.0.0.1:51185 | Terhubung sebagai User_51185
+[2026-12-07 14:31:59] 127.0.0.1:51185 | Identitas client: Budi
+[2026-12-07 14:34:57] 127.0.0.1:51205 | Terhubung sebagai User_51205
+[2026-12-07 14:34:57] 127.0.0.1:51205 | Identitas client: Aurel
+[2026-12-07 14:35:07] 127.0.0.1:51205 | [Aurel] Hallo semua
+[2026-12-07 14:35:22] 127.0.0.1:51185 | [Budi] Hai Aurel
+[2026-12-07 14:35:32] 127.0.0.1:51135 | [PM] Riko -> Aurel: Halo aurel
+[2026-12-07 14:35:35] 127.0.0.1:51135 | [Riko] Kalian lagi apa
+[2026-12-07 14:36:42] 127.0.0.1:51185 | Budi keluar
+[2026-12-07 14:36:53] 127.0.0.1:51205 | [Aurel] budi kemana
+[2026-12-07 14:36:58] 127.0.0.1:51135 | [Riko] tak tau
+[2026-12-07 14:37:02] 127.0.0.1:51228 | Terhubung sebagai User_51228
+[2026-12-07 14:37:02] 127.0.0.1:51228 | Identitas client: Budi
+[2026-12-07 14:37:09] 127.0.0.1:51228 | [Budi] hai aku kembali
+[2026-12-07 14:37:19] 127.0.0.1:51228 | Budi keluar
+[2026-12-07 14:37:23] 0.0.0.0:5050 | Server sedang dimatikan (graceful shutdown)...
+[2026-12-07 14:37:23] 0.0.0.0:5050 | Server berhenti sepenuhnya.
+[2026-12-07 14:37:41] 0.0.0.0:5050 | Server dimulai di port 5050
+[2026-12-07 14:37:48] 0.0.0.0:5050 | Server sedang dimatikan (graceful shutdown)...
+[2026-12-07 14:37:48] 0.0.0.0:5050 | Server berhenti sepenuhnya.
+[2026-12-07 14:38:18] 0.0.0.0:5050 | Server dimulai di port 5050
+[2026-12-07 14:38:25] 127.0.0.1:51235 | Terhubung sebagai User_51235
+[2026-12-07 14:38:25] 127.0.0.1:51235 | Identitas client: Riko
+[2026-12-07 14:38:32] 127.0.0.1:51236 | Terhubung sebagai User_51236
+[2026-12-07 14:38:32] 127.0.0.1:51236 | Identitas client: Budi
+[2026-12-07 14:38:34] 127.0.0.1:51237 | Terhubung sebagai User_51237
+[2026-12-07 14:38:34] 127.0.0.1:51237 | Identitas client: Aurel
+[2026-12-07 14:38:42] 127.0.0.1:51235 | [Riko] haiii
