@@ -29,6 +29,11 @@ PALET = {
     "pm_msg": "#7C3AED",         # Ungu pesan pribadi (bisikan)
     "sys_msg": "#475569",        # Abu-abu pesan sistem
     "err_msg": "#B91C1C",        # Merah pesan error
+    "reply_msg": "#0F766E",      # Teal kutipan reply
+    "fwd_msg": "#B45309",        # Amber label diteruskan
+    "media_msg": "#0369A1",      # Biru laut kartu media
+    "deleted_msg": "#94A3B8",    # Abu pudar pesan dihapus
+    "selected_bg": "#E0F2FE",    # Latar sorotan pesan terpilih
     "highlight_bg": "#FEF08A",   # Kuning highlight pencarian riwayat
 }
 
@@ -123,6 +128,12 @@ def configure_text_tags(text_widget: tk.Text) -> None:
     text_widget.tag_configure("system", foreground=PALET["sys_msg"], font=("Helvetica Neue", 10, "italic"))
     text_widget.tag_configure("pm", foreground=PALET["pm_msg"], font=("Helvetica Neue", 11, "bold"))
     text_widget.tag_configure("error", foreground=PALET["err_msg"], font=("Helvetica Neue", 11, "bold"))
+    text_widget.tag_configure("reply_quote", foreground=PALET["reply_msg"], font=("Helvetica Neue", 10, "italic"))
+    text_widget.tag_configure("forwarded", foreground=PALET["fwd_msg"], font=("Helvetica Neue", 10, "italic"))
+    text_widget.tag_configure("media", foreground=PALET["media_msg"], font=("Helvetica Neue", 11, "bold"))
+    text_widget.tag_configure("edited_tag", foreground=PALET["muted"], font=("Helvetica Neue", 9, "italic"))
+    text_widget.tag_configure("deleted", foreground=PALET["deleted_msg"], font=("Helvetica Neue", 11, "italic"))
+    text_widget.tag_configure("selected_msg", background=PALET["selected_bg"])
     text_widget.tag_configure("search_hit", background=PALET["highlight_bg"], foreground="#0F172A")
 
 

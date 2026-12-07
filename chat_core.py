@@ -10,11 +10,41 @@ Berisi:
   agar antarmuka GUI tidak pernah macet (freeze).
 """
 
+import base64
 from datetime import datetime
+import json
 from pathlib import Path
 import queue
 import socket
 import threading
+import uuid
+
+MAX_MEDIA_BYTES = 25 * 1024 * 1024  # Batas ukuran media 25 MB
+
+EKSTENSI_GAMBAR = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"}
+EKSTENSI_VIDEO = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"}
+EKSTENSI_SUARA = {".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac"}
+
+
+def deteksi_jenis_media(filename: str) -> str:
+    """Mendeteksi kategori media ('image', 'video', 'audio', atau 'file') dari ekstensi."""
+    ext = Path(filename).suffix.lower()
+    if ext in EKSTENSI_GAMBAR:
+        return "image"
+    if ext in EKSTENSI_VIDEO:
+        return "video"
+    if ext in EKSTENSI_SUARA:
+        return "audio"
+    return "file"
+
+
+def format_ukuran(size_bytes: int) -> str:
+    """Memformat ukuran byte menjadi string yang mudah dibaca (B, KB, MB)."""
+    if size_bytes < 1024:
+        return f"{size_bytes} B"
+    if size_bytes < 1024 * 1024:
+        return f"{size_bytes / 1024:.1f} KB"
+    return f"{size_bytes / (1024 * 1024):.1f} MB"
 
 
 # ==============================================================================
@@ -66,6 +96,8 @@ class ChatServer:
 
         # Registry client aktif: {socket_conn: {"addr": (ip, port), "nick": str}}
         self.clients: dict[socket.socket, dict] = {}
+        # Registry pesan terstruktur untuk validasi edit/hapus: {msg_id: dict}
+        self.messages: dict[str, dict] = {}
         self.lock = threading.RLock()
         self.log_lock = threading.Lock()
 
@@ -248,6 +280,11 @@ class ChatServer:
                     if not teks:
                         continue
 
+                    # 0. Paket JSON terstruktur: "MSG:{...}" (Reply, Forward, Media, Edit, Hapus)
+                    if teks.startswith("MSG:"):
+                        self._handle_packet(conn, addr_str, teks[4:])
+                        continue
+
                     # 1. Handshake bergabung: "*** {nick} bergabung ***"
                     if teks.startswith("***") and "bergabung ***" in teks:
                         parts = teks.split()
@@ -314,6 +351,151 @@ class ChatServer:
         finally:
             alasan = "keluar" if sudah_keluar_rapi else "terputus"
             self._hapus_client(conn, alasan=alasan)
+
+    def _handle_packet(self, conn: socket.socket, addr_str: str, raw_json: str) -> None:
+        """
+        Memproses paket JSON terstruktur (MSG:{...}) dari client:
+        - chat / pm (mendukung reply_to dan forwarded)
+        - media (gambar, video, suara/audio)
+        - edit (edit pesan milik sendiri)
+        - delete (hapus pesan milik sendiri untuk semua)
+        """
+        try:
+            pkt = json.loads(raw_json)
+        except json.JSONDecodeError:
+            return
+
+        if not isinstance(pkt, dict):
+            return
+
+        with self.lock:
+            pengirim = self.clients.get(conn, {}).get("nick", "anonim")
+
+        pkt["sender"] = pengirim
+        jenis = pkt.get("type", "chat")
+
+        if jenis in ("chat", "pm", "media"):
+            msg_id = str(pkt.get("id") or uuid.uuid4().hex[:10])
+            pkt["id"] = msg_id
+            target = pkt.get("target")
+
+            # Simpan metadata untuk validasi edit & hapus nanti
+            with self.lock:
+                self.messages[msg_id] = {
+                    "id": msg_id,
+                    "sender": pengirim,
+                    "target": target,
+                    "type": jenis,
+                    "deleted": False,
+                }
+
+            payload = wire("MSG:" + json.dumps(pkt, ensure_ascii=False))
+
+            if target:
+                # Kirim unicast ke target + pengirim
+                target_conn = None
+                target_asli = target
+                with self.lock:
+                    for c, info in self.clients.items():
+                        if info["nick"].lower() == str(target).lower():
+                            target_conn = c
+                            target_asli = info["nick"]
+                            break
+
+                if target_conn is None:
+                    try:
+                        conn.sendall(wire(f"[SERVER] Pengguna '{target}' tidak ditemukan atau sedang offline."))
+                    except OSError:
+                        pass
+                    return
+
+                pkt["target"] = target_asli
+                payload = wire("MSG:" + json.dumps(pkt, ensure_ascii=False))
+                try:
+                    target_conn.sendall(payload)
+                    if target_conn is not conn:
+                        conn.sendall(payload)
+                except OSError:
+                    pass
+            else:
+                # Siarkan ke semua client (termasuk pengirim agar ID pesan sinkron)
+                self._broadcast_raw(payload, pengirim=None)
+
+            # Catat log secara ringkas (jangan tulis base64 ke log)
+            if jenis == "media":
+                mk = pkt.get("media_kind", "file")
+                fn = pkt.get("filename", "media")
+                sz = format_ukuran(int(pkt.get("size", 0)))
+                self._catat_log(addr_str, f"[MEDIA:{mk}] {pengirim}: {fn} ({sz})")
+            else:
+                prefix_pm = f"[PM->{target}] " if target else ""
+                self._catat_log(addr_str, f"{prefix_pm}[{pengirim}] {pkt.get('text', '')}")
+
+        elif jenis == "edit":
+            msg_id = str(pkt.get("id", ""))
+            new_text = str(pkt.get("text", "")).strip()
+            if not msg_id or not new_text:
+                return
+
+            with self.lock:
+                meta = self.messages.get(msg_id)
+                if not meta or meta["sender"] != pengirim or meta["deleted"]:
+                    return
+                target = meta.get("target")
+
+            out_pkt = {
+                "id": msg_id,
+                "type": "edit",
+                "sender": pengirim,
+                "target": target,
+                "text": new_text,
+            }
+            payload = wire("MSG:" + json.dumps(out_pkt, ensure_ascii=False))
+            self._kirim_sesuai_target(conn, target, payload)
+            self._catat_log(addr_str, f"[EDIT] {pengirim} mengubah pesan {msg_id}")
+
+        elif jenis == "delete":
+            msg_id = str(pkt.get("id", ""))
+            if not msg_id:
+                return
+
+            with self.lock:
+                meta = self.messages.get(msg_id)
+                if not meta or meta["sender"] != pengirim:
+                    return
+                meta["deleted"] = True
+                target = meta.get("target")
+
+            out_pkt = {
+                "id": msg_id,
+                "type": "delete",
+                "sender": pengirim,
+                "target": target,
+            }
+            payload = wire("MSG:" + json.dumps(out_pkt, ensure_ascii=False))
+            self._kirim_sesuai_target(conn, target, payload)
+            self._catat_log(addr_str, f"[HAPUS] {pengirim} menghapus pesan {msg_id}")
+
+    def _kirim_sesuai_target(self, pengirim_conn: socket.socket, target: str | None, payload: bytes) -> None:
+        """Mengirim payload ke seluruh client jika publik, atau ke pengirim + target jika PM."""
+        if target:
+            target_conn = None
+            with self.lock:
+                for c, info in self.clients.items():
+                    if info["nick"].lower() == str(target).lower():
+                        target_conn = c
+                        break
+            try:
+                pengirim_conn.sendall(payload)
+            except OSError:
+                pass
+            if target_conn is not None and target_conn is not pengirim_conn:
+                try:
+                    target_conn.sendall(payload)
+                except OSError:
+                    pass
+        else:
+            self._broadcast_raw(payload, pengirim=None)
 
     def _proses_pm(self, conn: socket.socket, addr_str: str, cmd: str) -> None:
         """Menangani perintah pesan pribadi (/pm <target> <pesan>)."""
@@ -517,6 +699,13 @@ class ChatConnection:
                         raw_users = line[6:]
                         daftar = [u for u in raw_users.split(",") if u]
                         self.events.put(("users", daftar))
+                    elif line.startswith("MSG:"):
+                        try:
+                            pkt = json.loads(line[4:])
+                            if isinstance(pkt, dict):
+                                self.events.put(("packet", pkt))
+                        except json.JSONDecodeError:
+                            pass
                     else:
                         self.events.put(("received", line))
         finally:
@@ -537,8 +726,12 @@ class ChatConnection:
 
             try:
                 sock.sendall(wire(text))
-                # Jangan tampilkan ulang pesan kontrol internal sebagai chat sendiri
-                if not text.startswith("*** ") and text.strip() != "/keluar":
+                # Jangan tampilkan ulang pesan kontrol internal atau paket MSG: (karena server memantulkan ke pengirim)
+                if (
+                    not text.startswith("*** ")
+                    and not text.startswith("MSG:")
+                    and text.strip() != "/keluar"
+                ):
                     self.events.put(("sent", text))
             except OSError:
                 self.stop_event.set()
@@ -549,6 +742,79 @@ class ChatConnection:
         if not self.is_connected:
             return
         self.outbox.put(text)
+
+    def send_packet(self, packet: dict) -> str:
+        """Mengirimkan paket JSON terstruktur (MSG:{...}) melalui outbox."""
+        msg_id = str(packet.get("id") or uuid.uuid4().hex[:10])
+        packet["id"] = msg_id
+        if self.is_connected:
+            self.outbox.put("MSG:" + json.dumps(packet, ensure_ascii=False))
+        return msg_id
+
+    def send_chat(
+        self,
+        text: str,
+        target: str | None = None,
+        reply_to: dict | None = None,
+        forwarded: bool = False,
+    ) -> str:
+        """Mengirim pesan teks terstruktur (mendukung reply, forward, dan PM)."""
+        pkt = {
+            "type": "pm" if target else "chat",
+            "target": target,
+            "text": text,
+            "reply_to": reply_to,
+            "forwarded": forwarded,
+        }
+        return self.send_packet(pkt)
+
+    def send_media(
+        self,
+        file_path: Path | str,
+        caption: str = "",
+        target: str | None = None,
+        reply_to: dict | None = None,
+        forwarded: bool = False,
+    ) -> str:
+        """Membaca berkas gambar/video/suara, mengemas ke base64, dan mengirimnya."""
+        path = Path(file_path)
+        raw_bytes = path.read_bytes()
+        if len(raw_bytes) > MAX_MEDIA_BYTES:
+            raise ValueError(
+                f"Ukuran berkas {format_ukuran(len(raw_bytes))} melebihi batas maksimal 25 MB."
+            )
+
+        pkt = {
+            "type": "media",
+            "target": target,
+            "media_kind": deteksi_jenis_media(path.name),
+            "filename": path.name,
+            "size": len(raw_bytes),
+            "data_b64": base64.b64encode(raw_bytes).decode("ascii"),
+            "text": caption,
+            "reply_to": reply_to,
+            "forwarded": forwarded,
+        }
+        return self.send_packet(pkt)
+
+    def edit_message(self, msg_id: str, new_text: str) -> None:
+        """Mengirim permintaan edit pesan milik sendiri ke server."""
+        if not self.is_connected:
+            return
+        self.outbox.put("MSG:" + json.dumps({
+            "type": "edit",
+            "id": msg_id,
+            "text": new_text,
+        }, ensure_ascii=False))
+
+    def delete_message(self, msg_id: str) -> None:
+        """Mengirim permintaan hapus pesan milik sendiri untuk semua client."""
+        if not self.is_connected:
+            return
+        self.outbox.put("MSG:" + json.dumps({
+            "type": "delete",
+            "id": msg_id,
+        }, ensure_ascii=False))
 
     def disconnect(self) -> None:
         """Memutus koneksi client secara rapi dari GUI."""
